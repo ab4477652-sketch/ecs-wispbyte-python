@@ -1,0 +1,1 @@
+# ECS dependencies are installed from the official agent archive by startup.py.

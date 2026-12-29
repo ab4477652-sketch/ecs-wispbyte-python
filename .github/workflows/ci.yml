@@ -1,0 +1,37 @@
+name: Python startup checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  startup-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile startup files
+        run: python -m py_compile main.py startup.py
+      - name: Check archive path validation
+        run: |
+          python - <<'PY'
+          import io
+          import tarfile
+          import tempfile
+          from pathlib import Path
+          from startup import _safe_extract_agent
+
+          with tempfile.TemporaryDirectory() as tmp:
+              payload = io.BytesIO()
+              with tarfile.open(fileobj=payload, mode="w:gz") as archive:
+                  info = tarfile.TarInfo("agent/pyproject.toml")
+                  content = b"[project]\nname='ecs-agent-test'\nversion='0.0.0'\n"
+                  info.size = len(content)
+                  archive.addfile(info, io.BytesIO(content))
+              agent = _safe_extract_agent(payload.getvalue(), Path(tmp))
+              assert (agent / "pyproject.toml").is_file()
+          PY
